@@ -31,6 +31,25 @@
       <div class="screen">
         <div class="statusbar"><span>9:25</span><span class="dots"><i></i><i></i><i></i></span></div>
 
+        <!-- ⓪ 身材档案 -->
+        <div class="panel" id="p-body">
+          <div class="h-title">身材档案</div>
+          <div class="h-sub">用于穿衣建议 · 只存本机</div>
+          <div class="scroll">
+            <div class="wx-tip">填身高体重会自动算 BMI 与体型；三围可选。推荐时会结合体型给出宽松/修身提示（不上传服务器）。</div>
+            <div class="field"><span class="k">身高</span><input class="v" id="b-height" type="number" inputmode="decimal" placeholder="厘米，如 165"><span class="v" style="flex:0 0 auto;color:var(--muted)">cm</span></div>
+            <div class="field"><span class="k">体重</span><input class="v" id="b-weight" type="number" inputmode="decimal" placeholder="千克，如 55"><span class="v" style="flex:0 0 auto;color:var(--muted)">kg</span></div>
+            <div class="field"><span class="k">胸围</span><input class="v" id="b-bust" type="number" inputmode="decimal" placeholder="厘米，可选"><span class="v" style="flex:0 0 auto;color:var(--muted)">cm</span></div>
+            <div class="field"><span class="k">腰围</span><input class="v" id="b-waist" type="number" inputmode="decimal" placeholder="厘米，可选"><span class="v" style="flex:0 0 auto;color:var(--muted)">cm</span></div>
+            <div class="field"><span class="k">臀围</span><input class="v" id="b-hip" type="number" inputmode="decimal" placeholder="厘米，可选"><span class="v" style="flex:0 0 auto;color:var(--muted)">cm</span></div>
+            <div class="field"><span class="k">我的照片</span><input type="file" id="b-photoInput" accept="image/*" hidden><span class="v" id="b-photoBtn" style="color:var(--champagne)">上传/换照片</span><span class="v" id="b-photoState" style="flex:0 0 auto;color:var(--muted);font-size:11px;">未上传</span></div>
+            <div class="wx-tip" style="background:rgba(138,166,142,.1);">上传一张正面全身照后，「今日 / 明日」穿搭卡里的模特会换成你的剪影；衣服图片可在录入时选「自动抠图」，叠在剪影上预览大致效果。此为简易叠加预览，不是精确虚拟试衣。</div>
+            <div class="btnrow"><div class="btn primary" id="b-save">保存档案</div></div>
+            <div class="sec-t">档案概览</div>
+            <div class="board" id="b-summary" style="min-height:120px;font-size:13px;line-height:1.9;color:var(--ink);">未填写</div>
+          </div>
+        </div>
+
         <!-- ① 今日穿搭 -->
         <div class="panel show" id="p-home">
           <div class="h-title">今日穿搭</div>
@@ -126,7 +145,9 @@
             <div class="cap-actions">
               <div class="btn ghost" id="capGallery">🖼 从相册选</div>
               <div class="btn ghost" id="capShoot">📷 拍照</div>
+              <div class="btn ghost" id="capCutout">✂ 自动抠图</div>
             </div>
+            <div class="wx-tip" id="cutoutTip" style="display:none;background:rgba(138,166,142,.12);">正在准备抠图模型（首次约 40MB，之后离线可用）…</div>
             <div class="field"><span class="k">名称</span><input class="v" id="f-name" placeholder="如 米色针织毛衣"></div>
             <div class="field"><span class="k">分类</span>
               <div class="chips" id="catChips" style="margin:0;">
@@ -258,6 +279,7 @@
         <div class="toast" id="toast">已保存</div>
 
         <div class="nav">
+          <a data-target="p-body"><span class="ic">◯</span>身材</a>
           <a data-target="p-home" class="on"><span class="ic">⌂</span>今日</a>
           <a data-target="p-wardrobe"><span class="ic">▦</span>衣橱</a>
           <a data-target="p-add" class="add"><span class="ic">+</span></a>
