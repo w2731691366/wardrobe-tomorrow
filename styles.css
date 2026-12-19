@@ -233,6 +233,7 @@ body{background:#F3EEE6; color:var(--ink);
 .ootd-model{position:relative; min-height:296px; border-radius:14px; overflow:hidden;
   background:radial-gradient(circle at 50% 32%, #FCFAF5 0%, #EFEAE0 78%);}
 .ootd-model .sil{position:absolute; inset:0; width:100%; height:100%;}
+.ootd-model .my-model{position:absolute; inset:0; width:100%; height:100%; object-fit:contain;}
 .ootd-badge{position:absolute; transform:translate(-50%,-50%); width:52px; height:52px;
   border-radius:14px; background-size:cover; background-position:center;
   border:2px solid #fff; box-shadow:0 2px 7px rgba(60,50,40,.16); cursor:pointer;
