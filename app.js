@@ -1047,8 +1047,154 @@ setTimeout(() => nightlyCheck(), 1500);
 setInterval(() => nightlyCheck(), 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) nightlyCheck(); });
 
+// =====================================================================
+// 身材档案：身高 / 体重 / 三围 + 我的照片（全部本地存储）
+// =====================================================================
+let BODY = store.parse('wcol_body', { height:'', weight:'', bust:'', waist:'', hip:'', photo:null });
+function persistBody(){ store.set('wcol_body', JSON.stringify(BODY)); }
+function bmiOf(b){
+  const h = parseFloat(b.height)/100, w = parseFloat(b.weight);
+  if (!(h>0 && w>0)) return null;
+  return Math.round(w/(h*h)*10)/10;
+}
+function bodyTypeOf(bmi){
+  if (bmi==null) return '未填写身高体重';
+  if (bmi < 18.5) return '偏瘦';
+  if (bmi < 24) return '正常';
+  if (bmi < 28) return '偏胖';
+  return '肥胖';
+}
+// 供推荐使用的穿衣建议（粗略，不涉及真实试衣）
+function bodyAdvice(){
+  const bmi = bmiOf(BODY), t = bodyTypeOf(bmi);
+  if (bmi==null) return '';
+  if (t==='偏瘦') return '体型偏瘦，可多选有层次/宽松版型，避免过于紧身';
+  if (t==='偏胖') return '体型偏胖，建议选修身利落版型、深色系更显瘦';
+  if (t==='肥胖') return '建议选宽松垂坠面料、避免紧身与横向膨胀元素';
+  const w = parseFloat(BODY.waist), hp = parseFloat(BODY.hip);
+  if (w>0 && hp>0 && hp-w>25) return '腰臀比明显，可强调腰线、上短下长';
+  return '体型匀称，版型选择空间较大';
+}
+function renderBodyPanel(){
+  document.getElementById('b-height').value = BODY.height || '';
+  document.getElementById('b-weight').value = BODY.weight || '';
+  document.getElementById('b-bust').value   = BODY.bust || '';
+  document.getElementById('b-waist').value  = BODY.waist || '';
+  document.getElementById('b-hip').value    = BODY.hip || '';
+  document.getElementById('b-photoState').textContent = BODY.photo ? '已上传 ✓' : '未上传';
+  const bmi = bmiOf(BODY), t = bodyTypeOf(bmi);
+  const wh = (parseFloat(BODY.waist)>0 && parseFloat(BODY.height)>0)
+    ? Math.round(parseFloat(BODY.waist)/parseFloat(BODY.height)*1000)/10 : null;
+  const lines = [
+    'BMI：<b>' + (bmi!=null ? bmi : '—') + '</b>　体型：<b>' + t + '</b>',
+    '腰高比：<b>' + (wh!=null ? wh : '—') + (wh!=null ? (wh<0.5?'（较理想）':'（偏高，注意腰线）') : '') + '</b>',
+    '三围：' + ([BODY.bust,BODY.waist,BODY.hip].filter(x=>x).join(' / ') || '未填'),
+    '穿衣建议：' + bodyAdvice()
+  ];
+  document.getElementById('b-summary').innerHTML = lines.join('<br>');
+}
+document.getElementById('b-save').addEventListener('click', async () => {
+  BODY = {
+    height: document.getElementById('b-height').value.trim(),
+    weight: document.getElementById('b-weight').value.trim(),
+    bust:   document.getElementById('b-bust').value.trim(),
+    waist:  document.getElementById('b-waist').value.trim(),
+    hip:    document.getElementById('b-hip').value.trim(),
+    photo:  BODY.photo
+  };
+  persistBody(); renderBodyPanel();
+  // 让已生成的穿搭理由带上体型建议
+  if (TM.outfits && TM.outfits.length) { TM.outfits.forEach(s => s.reason = baseAdviceOf(s) ); persistTomorrow(); renderTomorrow(); }
+  toast('身材档案已保存');
+});
+// 我的照片上传（压缩后本地保存，用于穿搭卡剪影）
+const bPhotoInput = document.getElementById('b-photoInput');
+document.getElementById('b-photoBtn').addEventListener('click', () => bPhotoInput.click());
+bPhotoInput.addEventListener('change', async () => {
+  const f = bPhotoInput.files && bPhotoInput.files[0];
+  if (!f) return;
+  toast('正在处理照片…');
+  const raw = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.onerror = () => r(null); rd.readAsDataURL(f); });
+  if (!raw) return;
+  BODY.photo = await compressImage(raw, 700, 0.8);
+  persistBody(); renderBodyPanel();
+  toast('照片已保存，穿搭卡将显示你的剪影');
+});
+// 记录无身材建议时的原始理由，避免重复拼接
+function baseAdviceOf(set){
+  const a = bodyAdvice();
+  const r = set.reason || '';
+  if (!a) return r.replace(/　·　.*体型.*$/, '');
+  return r.indexOf(a) >= 0 ? r : (r.replace(/　·　.*体型.*$/, '') + '　·　' + a);
+}
+
+// =====================================================================
+// 自动抠图：@imgly/background-removal（浏览器本地运行，免 Key，照片不上传）
+// 首次使用从 CDN 下载约 40MB 模型并缓存；离线复用，无需 API Key。
+// 注意：该库为 AGPL 许可，商用需自行评估；个人分享使用无碍。
+// =====================================================================
+let removeBgFn = null;
+async function ensureRemoveBg(){
+  if (removeBgFn) return removeBgFn;
+  const tip = document.getElementById('cutoutTip');
+  tip.style.display = 'block';
+  tip.textContent = '正在加载抠图模型（首次约 40MB，之后离线可用）…';
+  try {
+    const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+    removeBgFn = mod.removeBackground || mod.default;
+    tip.textContent = '模型已就绪';
+    setTimeout(() => { tip.style.display = 'none'; }, 1500);
+    return removeBgFn;
+  } catch (e) {
+    tip.textContent = '抠图模型加载失败：' + (e && e.message ? e.message : e) + '（需联网首次加载）';
+    throw e;
+  }
+}
+// 把本地图片 dataURL 抠成透明 PNG；失败时回退原图
+async function cutoutDataUrl(dataUrl){
+  const fn = await ensureRemoveBg();
+  // dataURL → Blob
+  const blob = await (await fetch(dataUrl)).blob();
+  const out = await fn(blob, { model: 'small', output: { format: 'image/png', quality: 0.9 } });
+  return await new Promise(res => {
+    const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = () => res(dataUrl); rd.readAsDataURL(out);
+  });
+}
+document.getElementById('capCutout').addEventListener('click', async () => {
+  if (!captureImg) { toast('请先选择或拍摄一张衣服照片'); return; }
+  if (captureImg.indexOf('data:image/png') === 0 && captureImg.length > 200000) { toast('这张图可能已经抠过图了'); return; }
+  toast('正在抠图，请稍候…');
+  try {
+    const r = await cutoutDataUrl(captureImg);
+    captureImg = r;
+    const im = capture.querySelector('img'); if (im) im.src = captureImg;
+    toast('抠图完成（透明背景）');
+  } catch (e) { toast('抠图失败，请检查网络后重试'); }
+});
+
+// 穿搭卡：把默认剪影换成用户上传的照片
+const _origRenderOotd = renderOotd;
+renderOotd = function(container, set, opts){
+  _origRenderOotd(container, set, opts);
+  if (BODY.photo) {
+    const modelBox = container.querySelector('.ootd-model');
+    if (modelBox) {
+      const sil = modelBox.querySelector('.sil'); if (sil) sil.style.display = 'none';
+      const img = document.createElement('img');
+      img.className = 'my-model'; img.src = BODY.photo; img.alt = '我的剪影';
+      modelBox.insertBefore(img, modelBox.firstChild);
+    }
+  }
+};
+// 明日/今日穿搭理由带上体型建议
+function decorateReasons(){
+  if (TM.outfits && TM.outfits.length) TM.outfits.forEach(s => { s.reason = baseAdviceOf(s); });
+}
+
 // --- 启动 ---
 refreshAll();
 renderWeather();
 loadWeather(false);
 renderTomorrow();
+renderBodyPanel();
+decorateReasons();
