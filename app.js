@@ -450,7 +450,16 @@ document.getElementById('homeChange').addEventListener('click', () => {
   hi = (hi + 1) % (studioOutfits.length || 1); renderHome(); store.set('wcol_home', String(hi));
 });
 document.getElementById('homeSave').addEventListener('click', () => {
-  store.set('wcol_home', String(hi)); toast('已保存到今日穿搭');
+  store.set('wcol_home', String(hi));
+  const set = studioOutfits[hi % (studioOutfits.length||1)];
+  if (set && set.items){
+    store.set('wcol_save_'+todayStr(), JSON.stringify({
+      items: set.items.map(it => ({ name: it.name, cat: it.cat, scene: set.title, temp: (currentWx&&currentWx.temp!=null)?(currentWx.temp+'°'):'' })),
+      scene: set.title, ts: Date.now()
+    }));
+  }
+  renderCalendar();
+  toast('已保存到今日穿搭');
 });
 
 // --- 衣橱 → 添加 / 回收仓 ---
@@ -1191,6 +1200,63 @@ function decorateReasons(){
   if (TM.outfits && TM.outfits.length) TM.outfits.forEach(s => { s.reason = baseAdviceOf(s); });
 }
 
+// --- 动态日期：今天 / 日历，随系统日期每天更新 ---
+const WD = ['日','一','二','三','四','五','六'];
+function fmtCN(d){ return (d.getMonth()+1)+'月'+d.getDate()+'日 周'+WD[d.getDay()]; }
+function renderTodayDate(){
+  const el = document.getElementById('homeDate');
+  if (el) el.textContent = fmtCN(new Date()) + ' · 自动推荐';
+}
+let calCursor = new Date(); calCursor.setDate(1);
+function renderCalendar(){
+  const y = calCursor.getFullYear(), m = calCursor.getMonth();
+  const label = y+'年'+(m+1)+'月';
+  const sub = document.getElementById('calSub'); if (sub) sub.textContent = label;
+  const mon = document.getElementById('calMonth'); if (mon) mon.textContent = label;
+  const grid = document.getElementById('calGrid'); if (!grid) return;
+  const firstDow = (new Date(y,m,1).getDay()+6)%7; // 周一=0
+  const days = new Date(y,m+1,0).getDate();
+  const t = new Date();
+  const isCurMonth = (t.getFullYear()===y && t.getMonth()===m);
+  let html = '';
+  for (let i=0;i<firstDow;i++) html += '<div class="day emp"></div>';
+  for (let d=1; d<=days; d++){
+    const cls = ['day'];
+    if (isCurMonth && d===t.getDate()) cls.push('today');
+    const key = y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const rec = store.parse('wcol_save_'+key, null);
+    if (rec) cls.push('saved');
+    html += '<div class="'+cls.join(' ')+'" data-day="'+d+'" data-key="'+key+'">'+d+(rec?'<span class="thumb"></span>':'')+'</div>';
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll('.day[data-key]').forEach(cell => {
+    cell.addEventListener('click', () => showCalDetail(cell.dataset.key, +cell.dataset.day));
+  });
+  const nav = document.getElementById('calNav');
+  if (nav && !nav.dataset.ready){
+    nav.dataset.ready = '1';
+    nav.innerHTML = '<span id="calPrev" style="cursor:pointer;padding:0 6px;">‹</span> 本月 <span id="calNext" style="cursor:pointer;padding:0 6px;">›</span>';
+    document.getElementById('calPrev').onclick = () => { calCursor.setMonth(calCursor.getMonth()-1); renderCalendar(); };
+    document.getElementById('calNext').onclick = () => { calCursor.setMonth(calCursor.getMonth()+1); renderCalendar(); };
+  }
+  // 标题默认显示今天
+  const todayKey = todayStr();
+  showCalDetail(todayKey, t.getDate());
+}
+function showCalDetail(key, day){
+  const title = document.getElementById('calDetailTitle');
+  const box = document.getElementById('calDetail');
+  if (!title || !box) return;
+  const [y,m] = key.split('-');
+  title.textContent = (+m)+'月'+day+'日 · 已搭配';
+  const rec = store.parse('wcol_save_'+key, null);
+  if (rec && rec.items && rec.items.length){
+    box.innerHTML = rec.items.map(it => '<div class="strip" style="margin:4px;"><div class="nm" style="font-size:13px;">'+(it.name||'单品')+'</div><div class="meta">'+(it.scene||'')+(it.temp?(' · '+it.temp):'')+'</div></div>').join('');
+  } else {
+    box.innerHTML = '<div class="strip" style="margin:4px;"><div class="nm" style="font-size:12px;color:var(--muted);">这一天还没有保存搭配。到「今日 / 明日」点保存后会记录到这里。</div></div>';
+  }
+}
+
 // --- 启动 ---
 refreshAll();
 renderWeather();
@@ -1198,3 +1264,17 @@ loadWeather(false);
 renderTomorrow();
 renderBodyPanel();
 decorateReasons();
+renderTodayDate();
+renderCalendar();
+// 身材档案快捷入口（今日页顶部）
+const bodyEntry = document.getElementById('bodyEntry');
+if (bodyEntry) bodyEntry.addEventListener('click', () => {
+  const nav = document.querySelector('.nav a[data-target="p-body"]');
+  show('p-body', nav);
+});
+// 跨天时自动刷新日期（每 60 秒比对一次）
+let _lastDay = new Date().getDate();
+setInterval(() => {
+  const d = new Date();
+  if (d.getDate() !== _lastDay){ _lastDay = d.getDate(); renderTodayDate(); renderCalendar(); }
+}, 60*1000);
