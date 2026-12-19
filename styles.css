@@ -30,6 +30,12 @@ body{background:#F3EEE6; color:var(--ink);
 .panel.show{display:flex;}
 .h-title{font-size:15px; font-weight:500; padding:6px 20px 2px; flex:0 0 auto;}
 .h-sub{font-size:11px; color:var(--muted); padding:0 20px 10px; flex:0 0 auto;}
+.body-entry{display:flex; align-items:center; gap:10px; margin:0 20px 10px; padding:10px 12px; border-radius:12px; cursor:pointer;
+  background:linear-gradient(135deg,rgba(201,163,106,.18),rgba(138,166,142,.14)); border:.5px solid var(--line);}
+.body-entry .be-ic{font-size:22px; color:var(--champagne); flex:0 0 auto;}
+.body-entry .be-tx{display:flex; flex-direction:column; line-height:1.4;}
+.body-entry .be-tx b{font-size:13px; font-weight:500; color:var(--ink);}
+.body-entry .be-tx small{font-size:10px; color:var(--muted);}
 .scroll{flex:1; overflow-y:auto; padding:0 16px 14px; -webkit-overflow-scrolling:touch;}
 .scroll::-webkit-scrollbar{width:0;}
 
